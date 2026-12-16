@@ -1,0 +1,689 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ハーネス観察ページ — Phase 1（E1〜E3）</title>
+<style>
+  :root{
+    --bg:#f7f7f5; --surface:#fff; --text:#1c1c1a; --muted:#6b6b66; --border:#dddcd6;
+    --accent:#0d8f9f; --same:#d9f0dc; --same-edge:#3d9a50; --diff:#fde8d2; --diff-edge:#d97c1e;
+    --stable:#e3f2f4; --variable:#fdf3e3;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --bg:#171817; --surface:#212120; --text:#f0efe9; --muted:#a3a29a; --border:#3a3a37;
+      --same:#1e3a24; --diff:#42301a; --stable:#17363b; --variable:#3a2f1a; }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);
+    font-family:system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;line-height:1.6}
+  main{max-width:1360px;margin:0 auto;padding:12px 14px 20px}
+  h1{font-size:20px;margin:2px 0 2px}
+  .lead{color:var(--muted);margin:0 0 10px;font-size:14px}
+  .tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+  button{font:inherit;cursor:pointer;border:1px solid var(--border);background:var(--surface);
+    color:var(--text);border-radius:999px;padding:8px 16px}
+  button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+  button:disabled{opacity:.4;cursor:default}
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:12px}
+  .stepbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:6px}
+  .stepbar .label{font-weight:700;font-size:17px}
+  input[type=range]{flex:1;min-width:140px;accent-color:var(--accent)}
+  .note{border-left:4px solid var(--accent);padding:7px 12px;margin:8px 0;font-size:14.5px;background:var(--stable);
+    border-radius:0 10px 10px 0}
+  .legend{display:flex;gap:16px;flex-wrap:wrap;font-size:14px;color:var(--muted);margin:10px 0}
+  .sw{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:5px}
+  .bar{display:flex;height:26px;border-radius:8px;overflow:hidden;border:1px solid var(--border);margin:8px 0 4px}
+  .bar div{display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:#1c1c1a;overflow:hidden;white-space:nowrap;border-right:2px solid rgba(0,0,0,.45)}
+  .bar div:last-child{border-right:0}
+  .barlabels{display:flex;justify-content:space-between;font-size:13px;color:var(--muted)}
+  .block{border:1px solid var(--border);border-radius:10px;margin-top:6px;overflow:hidden}
+  .bhead{display:flex;justify-content:space-between;padding:6px 12px;font-size:13px;font-weight:700}
+  .bhead.stable{background:var(--stable)} .bhead.variable{background:var(--variable)}
+  .bhead .n{font-weight:400;color:var(--muted)}
+  pre{margin:0;padding:7px 10px;white-space:pre-wrap;word-break:break-all;
+    font-family:ui-monospace,"Cascadia Mono",Consolas,monospace;font-size:13.5px;line-height:1.5}
+  .same{background:var(--same);box-shadow:inset 0 -2px 0 var(--same-edge)}
+  .diff{background:var(--diff);box-shadow:inset 0 -2px 0 var(--diff-edge)}
+  .stats{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+  .stat{flex:1;min-width:150px;border:1px solid var(--border);border-radius:10px;padding:10px 12px}
+  .stat b{display:block;font-size:19px}
+  .stat span{font-size:13px;color:var(--muted)}
+
+  .concept{margin-top:22px}
+  .cgrid{display:grid;grid-template-columns:1fr auto 1.2fr auto 1fr;gap:10px;align-items:stretch}
+  @media(max-width:980px){.cgrid{grid-template-columns:1fr}}
+  .cbox{border:1.5px solid var(--border);border-radius:12px;padding:12px;background:var(--surface)}
+  .cbox h3{margin:0 0 6px;font-size:16px}
+  .cbox p{margin:4px 0;font-size:13.5px;color:var(--muted)}
+  .cbox .mult{display:inline-block;font-weight:700;color:var(--accent);border:1px solid var(--accent);
+    border-radius:999px;padding:1px 9px;font-size:12.5px;margin:2px 0}
+  .carrow{display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--accent);
+    font-weight:700;font-size:22px;min-width:64px;text-align:center}
+  .carrow span{font-size:12px;color:var(--muted);font-weight:400}
+  .cllm{border-color:var(--accent);border-width:2.5px}
+  .ccache{border-style:dashed}
+  .cunder{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-top:10px}
+  @media(max-width:980px){.cunder{grid-template-columns:1fr}}
+  footer{color:var(--muted);font-size:13px;margin-top:18px}
+  .seq{margin:14px 0 4px}
+  .lanes{display:grid;grid-template-columns:repeat(4,1fr);text-align:center;font-weight:700;font-size:15px}
+  .lanes div{padding:6px 2px;border-bottom:2px solid var(--border)}
+  .lanes .sub{display:block;font-weight:400;font-size:12px;color:var(--muted)}
+  .evrow{position:relative;height:36px}
+  .evrow::before{content:"";position:absolute;inset:0;
+    background:linear-gradient(to right,transparent calc(12.5% - 1px),var(--border) calc(12.5% - 1px),var(--border) calc(12.5% + 1px),transparent calc(12.5% + 1px),
+    transparent calc(37.5% - 1px),var(--border) calc(37.5% - 1px),var(--border) calc(37.5% + 1px),transparent calc(37.5% + 1px),
+    transparent calc(62.5% - 1px),var(--border) calc(62.5% - 1px),var(--border) calc(62.5% + 1px),transparent calc(62.5% + 1px),
+    transparent calc(87.5% - 1px),var(--border) calc(87.5% - 1px),var(--border) calc(87.5% + 1px),transparent calc(87.5% + 1px))}
+  .ev{position:absolute;top:50%;transform:translateY(-50%);height:2px;background:var(--muted)}
+  .ev::after{content:"";position:absolute;top:-4px;border:5px solid transparent}
+  .ev.right::after{right:-1px;border-left:8px solid var(--muted);border-right:0}
+  .ev.left::after{left:-1px;border-right:8px solid var(--muted);border-left:0}
+  .evlabel{position:absolute;top:2px;transform:translateX(-50%);font-size:13px;white-space:nowrap;
+    background:var(--surface);padding:0 6px;border-radius:6px}
+  .evself{position:absolute;top:50%;transform:translate(-50%,-50%);font-size:13px;white-space:nowrap;
+    border:1.5px dashed var(--muted);border-radius:999px;padding:2px 12px;background:var(--surface)}
+  .evrow.future{opacity:.32}
+  .evrow.now .ev{background:var(--accent);height:3px}
+  .evrow.now .ev.right::after{border-left-color:var(--accent)}
+  .evrow.now .ev.left::after{border-right-color:var(--accent)}
+  .evrow.now .evlabel,.evrow.now .evself{font-weight:700;border-color:var(--accent);color:var(--accent)}
+  .assembly{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:14px 0 2px}
+  .chip{border-radius:8px;padding:5px 10px;font-size:14px;font-weight:700;color:#1c1c1a;
+    animation:join .45s ease both}
+  .chip small{font-weight:400}
+  .plus{color:var(--muted);font-weight:700}
+  .envelope{border:2px solid var(--accent);border-radius:8px;padding:5px 12px;font-weight:700;
+    animation:join .45s ease both}
+  @keyframes join{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  .iogrid{display:grid;grid-template-columns:1.6fr 1fr;gap:14px;align-items:start;margin-top:6px}
+  @media(max-width:720px){.iogrid{grid-template-columns:1fr}}
+  .side{border:2px solid var(--border);border-radius:14px;padding:12px;opacity:.8;transition:opacity .25s,border-color .25s}
+  .side.active{border-color:var(--accent);opacity:1;box-shadow:0 0 0 3px var(--stable)}
+  .sidettl{font-weight:700;font-size:16px;margin-bottom:4px}
+  .side.active .sidettl{color:var(--accent)}
+  .sidettl .who{font-weight:400;font-size:13px;color:var(--muted)}
+  .outtext{white-space:pre-wrap;word-break:break-all;background:var(--stable);color:var(--text);border-radius:10px;
+    padding:12px;font-family:ui-monospace,"Cascadia Mono",Consolas,monospace;font-size:16px;line-height:1.7}
+  .layout{display:grid;grid-template-columns:400px 1fr;gap:16px;align-items:start}
+  @media(max-width:980px){.layout{grid-template-columns:1fr}}
+  .col-seq{position:sticky;top:10px}
+  @media(max-width:980px){.col-seq{position:static}}
+  details.fulltext{margin-top:10px;border:1px solid var(--border);border-radius:10px;padding:8px 10px}
+  details.fulltext summary{cursor:pointer;font-weight:700;font-size:14px}
+  details.fulltext pre{max-height:260px;overflow:auto;margin-top:8px;background:var(--stable);border-radius:8px}
+  .cacheviz{margin-top:12px;border:1px dashed var(--border);border-radius:10px;padding:10px}
+  .cvrow{display:flex;align-items:center;gap:8px;margin-top:6px}
+  .cvlabel{flex:0 0 118px;font-size:12.5px;color:var(--muted);text-align:right}
+  .cvbar{flex:1;display:flex;height:24px;border-radius:6px;overflow:hidden;border:1px solid var(--border);background:transparent}
+  .cvbar div{display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:#1c1c1a;overflow:hidden;white-space:nowrap;transition:width .35s ease}
+  .cv-cache{background:#b9e4bc}.cv-reuse{background:#8fd694}.cv-new{background:#f5b26b}.cv-unused{background:repeating-linear-gradient(45deg,#d8d8d8,#d8d8d8 6px,#c4c4c4 6px,#c4c4c4 12px)}
+  .innersteps{display:flex;flex-wrap:wrap;gap:6px;align-items:stretch;margin-top:12px}
+  .innersteps .istep{flex:1 1 120px;border:1px solid var(--border);border-radius:8px;padding:7px 9px;font-size:12.5px}
+  .innersteps .istep b{display:block;font-size:13px}
+  .innersteps .iarrow{align-self:center;color:var(--accent);font-weight:700}
+  .prefixmeter{margin:10px 0 2px}
+  .pmbar{display:flex;height:30px;border-radius:8px;overflow:hidden;border:1px solid var(--border)}
+  .pmbar div{display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;
+    color:#1c1c1a;overflow:hidden;white-space:nowrap;transition:width .35s ease}
+  .pm-same{background:#8fd694}.pm-diff{background:#f5b26b}
+  .pmlabels{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);margin-top:3px}
+  .secttl{font-size:14px;font-weight:700;color:var(--muted);margin:16px 0 2px}
+</style>
+</head>
+<body>
+<main>
+  <h1>ハーネス観察ページ — Phase 1</h1>
+  <p class="lead">モデルへ実際に送られる文字列そのものを、1ステップずつ見ます。
+  Pythonもサーバーも不要で、このファイルを開くだけで動きます（モックモデルの実験E1〜E7の再現。各実験の注記先頭の [ラベル] は、SkillTraceの表示と共通の指標名です）。</p>
+
+  <div class="tabs" role="group" aria-label="実験の選択">
+    <button id="tab-e1" aria-pressed="true">E1 ツール結果の入り場所</button>
+    <button id="tab-e2" aria-pressed="false">E2 履歴と送信量</button>
+    <button id="tab-e3" aria-pressed="false">E3 ツール順序と接頭辞</button>
+    <button id="tab-e4" aria-pressed="false">E4 Skillカタログとスキル本文読込</button>
+    <button id="tab-e5" aria-pressed="false">E5 スキル本文は次ターンに残るか</button>
+    <button id="tab-e6" aria-pressed="false">E6 途中でのSkill追加</button>
+    <button id="tab-e7" aria-pressed="false">E7 参照ファイルとスクリプト</button>
+  </div>
+
+  <div class="card">
+    <div class="stepbar">
+      <button id="prev">← 前へ</button>
+      <span class="label" id="steplabel"></span>
+      <input type="range" id="slider" min="0" step="1" aria-label="ステップ">
+      <button id="next">次へ →</button>
+    </div>
+    <div class="note" id="note"></div>
+    <div class="layout">
+    <div class="col-seq">
+    <div class="secttl">やり取り（レーン間シーケンス）
+      <label id="asklabel" style="font-weight:400;margin-left:10px"><input type="checkbox" id="ask" checked>
+      ツール実行前に人に確認する（E1のみ）</label></div>
+    <div class="seq" id="seq"></div>
+    </div>
+    <div class="col-main">
+    <div class="secttl">文字列の結合（この順でつないで1つの送信文字列になる。チップの文字数は見出し・区切り込みで、合計が送信文字列と一致）</div>
+    <div class="assembly" id="assembly"></div>
+    <div class="legend">
+      <span><i class="sw" style="background:var(--same)"></i>前回と共通する接頭辞（キャッシュ再利用の候補）</span>
+      <span><i class="sw" style="background:var(--diff)"></i>ここから先が新しい／変わった部分</span>
+    </div>
+    <div class="prefixmeter" id="prefixmeter">
+      <div class="secttl">接頭辞メーター（送信文字列のうち、前回と先頭から一致する割合）</div>
+      <div class="pmbar"><div class="pm-same" id="pm-same"></div><div class="pm-diff" id="pm-diff"></div></div>
+      <div class="pmlabels"><span id="pm-same-label"></span><span id="pm-diff-label"></span></div>
+    </div>
+    <div class="iogrid">
+      <div class="side" id="side-in">
+        <div class="sidettl">入力側 <span class="who">ハーネスが組み立ててLLMへ送る文字列</span></div>
+        <div class="bar" id="bar" aria-hidden="true"></div>
+        <div class="barlabels"><span>送信文字列の内訳（幅＝文字数）</span><span id="bartotal"></span></div>
+          <details class="fulltext">
+            <summary>実際に送る文字列（全文・折りたたみ）</summary>
+            <pre id="fulltext"></pre>
+          </details>
+        <div id="blocks"></div>
+      </div>
+      <div class="side" id="side-out">
+        <div class="sidettl">LLM側 <span class="who">LLMが返すもの</span></div>
+        <div class="outtext" id="output-text"></div>
+        <p style="color:var(--muted);font-size:13px;margin:8px 0 0" id="output-note"></p>
+        <div class="cacheviz" id="cacheviz">
+          <div class="secttl" style="margin:0">LLM側キャッシュ（前回の内部表現KV）の再利用</div>
+          <div class="cvrow"><div class="cvlabel">キャッシュ（前回）</div><div class="cvbar"><div class="cv-cache" id="cv-cache"></div><div class="cv-unused" id="cv-unused"></div></div></div>
+          <div class="cvrow"><div class="cvlabel">今回の送信</div><div class="cvbar"><div class="cv-reuse" id="cv-reuse"></div><div class="cv-new" id="cv-new"></div></div></div>
+          <p style="color:var(--muted);font-size:13px;margin:8px 0 0" id="cv-note"></p>
+        </div>
+</div>
+      </div>
+    </div>
+    </div>
+    </div>
+    <div class="stats">
+      <div class="stat"><b id="st-total">–</b><span>入力文字数（このステップ）</span><span id="st-total-cum" style="display:block"></span></div>
+      <div class="stat"><b id="st-output">–</b><span>出力文字数（このステップ）</span><span id="st-output-cum" style="display:block"></span></div>
+      <div class="stat"><b id="st-prefix">–</b><span>前回と一致する先頭部分</span></div>
+      <div class="stat"><b id="st-ratio">–</b><span>再利用できる割合（前回比）</span></div>
+    </div>
+  </div>
+
+
+  <section class="concept card">
+    <div class="secttl" style="font-size:17px;color:var(--text)">概念図: LLMを中心とした入力・出力・セッション・キャッシュの関係</div>
+    <div class="cgrid">
+      <div class="cbox">
+        <h3>入力（ハーネスが組み立て）</h3>
+        <span class="mult">セッション 1 : 送信 多</span>
+        <p>system → tools → skillsカタログ → history → user</p>
+        <p>モデルは覚えていないため、毎回まるごと送り直す。毎回同じ部分を前に、ターンごとに変わる部分を後ろに置く（接頭辞を長く保つため）。</p>
+      </div>
+      <div class="carrow">→<span>入力トークン<br>prefill（一度にまとめて読む）</span></div>
+      <div class="cbox cllm">
+        <h3>LLM（モデル）</h3>
+        <span class="mult">モデル 1 : キャッシュエントリ 多</span>
+        <p><b>内部の処理ステップ</b></p>
+        <p>1. トークン化: 文字列をトークン列へ分割</p>
+        <p>2. prefill（入力処理）: 入力はすでに全部そろっているので、一度にまとめて読み取り、内部表現（KV）を作る。前回と一致する先頭部分はキャッシュから再利用できる</p>
+        <p>3. decode（生成）: 出力は次の1語が決まらないとその次へ進めないため、1トークンずつ順番に作るしかない。まとめて処理できない分、出力は入力より1トークンあたりの単価が高いことが多い</p>
+        <p>各トークンのKVは、それより前のトークン列全体に依存する。だから再利用は接頭辞でしか効かない。</p>
+      </div>
+      <div class="carrow">→<span>出力トークン<br>decode（1語ずつ順番に作る）</span></div>
+      <div class="cbox">
+        <h3>出力（ハーネスが受け取る）</h3>
+        <span class="mult">送信 1 : 出力 1</span>
+        <p>最終回答、またはツール呼び出し要求</p>
+        <p>ツール要求なら承認→実行→結果を history へ足して再送。最終回答も history へ保存され、次ターンの入力になる。</p>
+      </div>
+    </div>
+    <div class="cunder">
+      <div class="cbox">
+        <h3>セッション（ハーネス側）</h3>
+        <span class="mult">ユーザ 1 : セッション 多</span>
+        <p>履歴・設定・Skill選択を保持する。モデル側には無い概念で、再開・圧縮・要約もハーネスの責務。</p>
+      </div>
+      <div class="cbox ccache">
+        <h3>KVキャッシュ（モデル提供側）</h3>
+        <span class="mult">キー＝接頭辞の文字列</span>
+        <p>ユーザ当たり一つではなく、接頭辞ごとに多数のエントリが並ぶ辞書。同じセッションの次ターンでも、別セッションでも、接頭辞が一致すれば再利用できる場合がある（組織単位で分離する提供側もある）。</p>
+        <p>容量上限と保持時間（TTL）があり、古いものは追い出される。</p>
+      </div>
+      <div class="cbox">
+        <h3>コストの対応</h3>
+        <span class="mult">入力 ＜ 出力（単価の目安）</span>
+        <p>入力は一度にまとめて読めるので1トークンあたりの単価が安く、出力は1語ずつ順番に作るしかないので1トークンあたりの単価が高い。キャッシュ再利用分は入力処理（prefill）を省けるため、単価はさらに安い。課金の内訳はこの処理の形を映している。</p>
+      </div>
+    </div>
+  </section>
+  <footer>数値は文字数です（トークン数ではありません）。入力と出力は、実物の課金・上限でも別々に数えられるため、同じレベルで並べています。コストになるのは各ステップ単体ではなく累積ですが、入力と出力では従量課金の単価が一般に異なる（出力の方が高いことが多い）ため、入出力を合算した数字は出しません。キャッシュが効いた入力はさらに別単価になる場合があります。E3の累積は、比較のために3回送った場合の合計です。ブロックの並び
+  system → tools → skills → history → user は、この実験場のハーネスの組み立て方です。skills ブロックのカタログはE1〜E7で共通です。実物のハーネスでは、使われない場合でも Skill の名前と説明の一覧が毎回送られるのが通常です（モデルが選ぶためのカタログです）。スキル本文は選ばれた後で読み込まれます。
+  LLMの応答は文字列だけではなく構造化データで、ツール要求か最終回答かは種類（type）と終了理由（stop_reason / finish_reason）で明示されます。このページでは文字列だけを表示しています。skill_use のような専用の種類は通常なく、Skillの選択もツール要求（ファイル読取やSkill有効化ツール）として表れます。実物の製品が同じ並びとは限りません。Agent Skills公式ガイドでも、カタログの置き場所はシステムプロンプトの節か、Skill有効化ツールの説明文のどちらでもよいとされています。</footer>
+</main>
+
+<script>
+"use strict";
+const SYSTEM = "あなたは学習用の小さなエージェントです。必要ならツールを使い、最後に短く答えてください。";
+const TOOLS = {
+  read_file: "read_file(path): 実験用ワークスペース内のテキストファイルを読む",
+  list_files: "list_files(): 実験用ワークスペース内のファイル一覧を返す",
+  run_command: "run_command(command): 承認を得てコマンドを実行し、標準出力を返す"
+};
+const SKILL_ENTRIES = [
+  "<skill><name>code-review</name><description>コードレビューの観点と手順</description><location>skills/code-review/SKILL.md</location></skill>",
+  "<skill><name>doc-writing</name><description>文書作成の作法</description><location>skills/doc-writing/SKILL.md</location></skill>",
+  "<skill><name>test-design</name><description>テスト設計の観点</description><location>skills/test-design/SKILL.md</location></skill>"
+];
+const CATALOG2 = "<available_skills>\n" + SKILL_ENTRIES.slice(0, 2).join("\n") + "\n</available_skills>";
+const CATALOG3 = "<available_skills>\n" + SKILL_ENTRIES.join("\n") + "\n</available_skills>";
+const SKILLS = CATALOG3;  // E1〜E7共通のカタログ
+const NOTES = "学習メモ: モデルは覚えていない。ハーネスが履歴を保存し、毎回コンテキストを組み立て直して送る。\nキャッシュは記憶ではなく、共通接頭辞の入力処理を省く仕組みである。\n";
+
+function request(history, user, order, skillsText) {
+  order = order || ["read_file", "list_files", "run_command"];
+  return [
+    {name:"system",  stable:true,  text:SYSTEM},
+    {name:"tools",   stable:true,  text:order.map(n => TOOLS[n]).join("\n")},
+    {name:"skills",  stable:"usually",  text:skillsText || SKILLS},
+    {name:"history", stable:false, text:history || "（なし）"},
+    {name:"user",    stable:false, text:user}
+  ];
+}
+function fullText(blocks){ return blocks.map(b => "[" + b.name + "]\n" + b.text).join("\n"); }
+function commonPrefix(a, b){ let n = 0; while (n < a.length && n < b.length && a[n] === b[n]) n++; return n; }
+
+// E2: 6ターン分の履歴を組み立てる
+const e2 = [];
+{
+  let hist = [];
+  for (let i = 1; i <= 6; i++) {
+    const user = "質問" + i + ": ハーネスの役割を一言で。";
+    e2.push({label:"ターン " + i + " の送信", blocks:request(hist.join("\n"), user),
+      output:"コンテキストを組み立て、ツール実行と履歴保存を担うことです。",
+      note: i === 1
+        ? "最初の送信です。history はまだ空で、毎回同じ内容のブロック（system/tools/skills）が大半を占めます。"
+        : "前ターンまでの user と assistant が history に入り、送信量がその分だけ増えました。先頭は前回とほぼ同じなので、接頭辞の割合は高いままです。右のLLM側の回答が、次ターンの history 末尾へ組み込まれていく様子を見てください。"});
+    hist.push("user: " + user);
+    hist.push("assistant: コンテキストを組み立て、ツール実行と履歴保存を担うことです。");
+  }
+}
+
+
+const BODY = "\n\n[code-review スキル本文]\n1. 変更の意図を確認する\n2. 境界条件とエラー処理を見る\n3. 指摘は重要度順に、根拠と一緒に書く";
+
+const SCENARIOS = {
+  e1: [
+    {label:"1回目の送信とLLMの応答（ツール要求）",
+     blocks:request("", "notes.txt を読んで、要点を教えて"),
+     output:'read_file(path="notes.txt")',
+     note:"利用者の指示を受けて、ハーネスがコンテキストを組み立てて送ります。モデルはこの文字列だけを見て、read_file の呼び出しを要求します（モックの台本）。右のLLM側がその応答です。"},
+    {label:"2回目の送信（ツール結果入り）",
+     blocks:request("user: notes.txt を読んで、要点を教えて\ntool[read_file]: " + NOTES,
+                    "（ツール結果を踏まえて続けてください）"),
+     note:"ツール結果は history の末尾に足されて、まるごと送り直されます。緑の部分（system/tools/skills と history の途中まで）は前回と同一で、キャッシュが効く余地です。user の文面が変わるため末尾は橙になります。"},
+    {label:"最終回答（新たな送信なし）",
+     final:"要点は、モデルは覚えておらず、ハーネスが毎回組み立て直して送ることです。キャッシュは記憶ではなく、共通接頭辞の再利用です。",
+     historyAfter:"user: notes.txt を読んで、要点を教えて\ntool[read_file]: " + NOTES +
+       "user: （ツール結果を踏まえて続けてください）\nassistant: 要点は、モデルは覚えておらず、ハーネスが毎回組み立て直して送ることです。キャッシュは記憶ではなく、共通接頭辞の再利用です。",
+     note:"送信2への応答として、LLMから最終回答が返ります。ここで新たな送信は起きません。ハーネスは回答を人へ表示し、このターンのやり取りを履歴へ保存して終わります。次のターンでは、この履歴が history ブロックに入って送られます（E2）。"}
+  ],
+  e2: e2,
+  e3: [
+    {label:"条件A: 基準（read_file → list_files → run_command の順）",
+     blocks:request("", "こんにちは"), output:"こんにちは。何をお手伝いしましょうか。",
+     note:"E3は1つの会話の続きではなく、比較実験です。ここでいう条件とは実験条件のことで、変えるのは tools ブロック内のツール定義の並び順だけです。指示・system・skills・history（空）はすべて同じに固定します。トリガーは実験者が並び順を変えて再送することです。まず基準の送信で、tools は read_file、list_files、run_command の順です。"},
+    {label:"条件B: 同じ順序で再送（比較用）",
+     blocks:request("", "こんにちは"), output:"こんにちは。何をお手伝いしましょうか。",
+     note:"実験者が同じ条件のまま、同じ指示をもう一度送ります。順序も内容も同じなら、送信文字列は完全一致します。再利用できる割合は100%で、キャッシュ再利用の理想形です。入力処理のコストと待ち時間が最も小さくなります。"},
+    {label:"条件C: 順序を入れ替えて再送（比較用）",
+     blocks:request("", "こんにちは", ["list_files", "read_file", "run_command"]),
+     output:"こんにちは。何をお手伝いしましょうか。",
+     note:"実験者がツール定義の順序だけを入れ替えて、同じ指示を送り直します。内容は同じでも、tools の先頭で文字列が分岐します。history や user が同一でも、接頭辞としては再利用できません。毎回同じ内容のブロックの順序を固定すること自体がキャッシュ対策です。影響するのは回答の内容ではなく、入力処理のコストと待ち時間です。たとえばキャッシュ読取が通常入力の1/10の単価なら、条件Bの入力コストは約63単位、条件Cは62×0.1＋569＝約575単位と、9倍ほどになります（単価は提供側により異なります）。"},
+  ],
+  e4: [
+    {label:"カタログだけの送信（スキル本文はまだ無い）",
+     blocks:request("", "この変更をレビューして\n\n[添付: 変更の差分]\n- if (x > 0) {\n+ if (x >= 0) {", null, CATALOG3),
+     output:"code-review を使います。スキル本文を読み込んでください。",
+     note:"「この変更」の実体は、ハーネスが差分を添付して user ブロックへ入れています。添付がなければ、モデルには「この」が何を指すか分かりません。skills ブロックには、SKILL.md の Frontmatter から取り出した name と description（と場所）を並べたカタログだけが入っています。Agent Skills公式ガイドでは、場所（location）は任意で、書式はXML・JSON・箇条書きのいずれでもよく、置き場所もシステムプロンプトの節かSkill有効化ツールの説明文のどちらでもよいとされています。ここではXML風の例を skills ブロックに置いています。スキル本文はまだ送られていません。モデルはカタログを見て、合うSkillを選びます。"},
+    {label:"スキル本文を読み込んで再送",
+     blocks:request("user: この変更をレビューして", "（スキル本文を踏まえて続けてください）", null, CATALOG3 + BODY),
+     output:"レビュー結果: 境界条件の確認が不足しています。",
+     note:"選ばれたSkillのスキル本文だけが skills ブロックへ足されて再送されます。カタログまでの接頭辞は前回と一致するので、その分はキャッシュ再利用の候補です。スキル本文の分だけ送信量が増えます。なお、スキル本文をどこへ入れるかは設計次第です。公式ガイドでは、モデルがファイル読取ツールで SKILL.md を読む形（スキル本文はツール結果として history へ入る）と、専用ツールで有効化する形が挙げられています。ここでは比べやすくするため skills ブロックへ足す形にしています。"},
+    {label:"最終回答（新たな送信なし）",
+     final:"レビュー結果: 境界条件の確認が不足しています。",
+     historyAfter:"user: この変更をレビューして\nassistant: レビュー結果: 境界条件の確認が不足しています。",
+     note:"最終回答はハーネスが履歴へ保存します。スキル本文を履歴に残すかどうかは、次のE5で見ます。"}
+  ],
+  e5: [
+    {label:"次ターン: スキル本文が history に残っている",
+     blocks:request("user: この変更をレビューして\nskill[code-review]: " + BODY.trim() + "\nassistant: レビュー結果: 境界条件の確認が不足しています。",
+                    "もう一か所の変更も見て\n\n[添付: 別の変更の差分]\n- return a / b;\n+ return b === 0 ? 0 : a / b;", null, CATALOG3),
+     output:"了解しました。同じ観点で確認します。",
+     note:"スキル本文を履歴に残す設計では、次ターン以降もその分だけ送信量が増え続けます。ただし接頭辞は保たれるので、キャッシュ再利用の割合は高く保てます。"},
+    {label:"次々ターン: スキル本文を history から外した",
+     blocks:request("user: この変更をレビューして\nassistant: レビュー結果: 境界条件の確認が不足しています。\nuser: もう一か所の変更も見て（差分添付）\nassistant: 了解しました。同じ観点で確認します。",
+                    "分かった。修正案も見せて", null, CATALOG3),
+     output:"まとめ: 境界条件の確認が要点でした。",
+     note:"スキル本文を外すと送信量は減りますが、history の途中で文字列が変わるため、その先の接頭辞は途切れます。外すタイミングは、圧縮・要約のタイミングと合わせるのが自然です。ただしAgent Skills公式ガイドは、スキル本文は長く効く行動指針なので、圧縮・切り捨ての対象から外して守ることを推奨しています。実物の製品がどちらかは未確認で、Phase 2の観察対象です。"}
+  ],
+  e6: [
+    {label:"追加前: Skill 2本のカタログで送信",
+     blocks:request("user: 前の質問\nassistant: 前の回答", "次の質問", null, CATALOG2),
+     output:"回答です。",
+     note:"セッションの途中で、カタログは2本の状態です。history まで含めて接頭辞ができています。"},
+    {label:"追加直後: Skill 3本のカタログで送信",
+     blocks:request("user: 前の質問\nassistant: 前の回答\nuser: 次の質問\nassistant: 回答です。", "さらに次の質問", null, CATALOG3),
+     output:"回答です。",
+     note:"カタログに1行増えただけで、skills ブロックの途中から文字列が分岐します。history の内容は同じでも、その内部表現は作り直しになります。追加直後の1回だけキャッシュが効かなくなります。"},
+    {label:"その次: 同じカタログで送信",
+     blocks:request("user: 前の質問\nassistant: 前の回答\nuser: 次の質問\nassistant: 回答です。\nuser: さらに次の質問\nassistant: 回答です。", "最後の質問", null, CATALOG3),
+     output:"回答です。",
+     note:"カタログが変わらなくなれば、新しい接頭辞で再びキャッシュが効きます。だからカタログの変更は、セッションの切れ目にまとめるのが得です。"}
+  ],
+  e7: [
+    {label:"条件A: 参照ファイルを読んで送信（比較用）",
+     blocks:request("user: この変更をレビューして（差分添付）\nassistant: [tool_use read_file(path='skills/code-review/references/checklist.md')]\ntool_result: [checklist.md の中身]\n1. 変更の意図が説明と一致しているか\n2. 境界条件（0、空、最大値）を確認したか\n3. エラー時の戻り値と例外の扱いは一貫しているか\n4. 既存の命名と書式にそろっているか\n5. テストが変更箇所を覆っているか\n6. ログとエラーメッセージは利用者に伝わるか", "レビュー結果を教えて", null, CATALOG3 + BODY),
+     output:"レビュー結果: 境界条件の確認が不足しています。",
+     note:"参照ファイルは中身そのものが history へ入ります。チェックリスト全文が毎回の送信に含まれ、履歴が伸びる分だけ送信量も増えます。"},
+    {label:"条件B: スクリプトを実行して送信（比較用）",
+     blocks:request("user: この変更をレビューして（差分添付）\nassistant: [tool_use run_command(command='python skills/code-review/scripts/check.py')]\ntool_result: [check.py の出力]\n境界条件: 要確認 1件（x=0 の扱い）\nその他: 問題なし", "レビュー結果を教えて", null, CATALOG3 + BODY),
+     output:"レビュー結果: 境界条件の確認が不足しています。",
+     note:"スクリプトは中身が入力へ入らず、出力だけが history へ入ります。実行の要求は通常の tool_use（run_command）で、スクリプト自体がツールになるわけではありません。同じ結論でも、入力へ入る量が大きく違います。"}
+  ]
+};
+
+// レーン: 0=人 1=ハーネス 2=LLM 3=ツール。at = その出来事が属する送信ステップ。
+// 送信ステップより後の出来事は薄く表示し、全体の流れが見えるようにする。
+const LANES = [["人","指示・承認"],["ハーネス","組み立て・実行・保存"],["LLM","推論だけ"],["ツール","読み取り・実行"]];
+const EVENTS = {
+  e1: [
+    {from:0,to:1,at:0,label:"指示「notes.txt を読んで、要点を…」"},
+    {from:1,to:1,at:0,label:"指示を履歴へ保存"},
+    {from:1,to:1,at:0,label:"コンテキスト組み立て"},
+    {from:1,to:2,at:0,label:"送信1（647文字）"},
+    {from:2,to:1,at:0,label:"ツール呼び出し要求 read_file"},
+    {from:1,to:0,at:1,label:"実行してよいか確認",ask:true},
+    {from:0,to:1,at:1,label:"承認",ask:true},
+    {from:1,to:3,at:1,label:"実行",askLabel:"実行（事前承認済みの想定）"},
+    {from:3,to:1,at:1,label:"ファイル内容を返す"},
+    {from:1,to:1,at:1,label:"結果を履歴へ足して組み立て直す"},
+    {from:1,to:2,at:1,label:"送信2（769文字・まるごと再送）"},
+    {from:2,to:1,at:2,label:"最終回答"},
+    {from:1,to:1,at:2,label:"最終回答を履歴へ保存"},
+    {from:1,to:0,at:2,label:"回答を表示"}
+  ],
+  e2: [
+    {from:0,to:1,at:-1,label:"質問（ターンごと）"},
+    {from:1,to:1,at:-1,label:"履歴込みで組み立て直す"},
+    {from:1,to:2,at:-1,label:"送信（履歴の分だけ増える）"},
+    {from:2,to:1,at:-1,label:"最終回答"},
+    {from:1,to:1,at:-1,label:"user と assistant を履歴へ保存"},
+    {from:1,to:0,at:-1,label:"回答を表示 → 次のターンへ"}
+  ],
+  e3: [
+    {from:0,to:1,at:0,label:"指示「こんにちは」"},
+    {from:1,to:1,at:0,label:"組み立て（tools: read_file → list_files → run_command）"},
+    {from:1,to:2,at:0,label:"送信（基準）"},
+    {from:2,to:1,at:0,label:"最終回答"},
+    {from:1,to:0,at:0,label:"回答を表示"},
+    {from:0,to:0,at:1,label:"実験者: 同じ条件で再送"},
+    {from:1,to:1,at:1,label:"同じ順序で組み立て直す"},
+    {from:1,to:2,at:1,label:"送信（完全一致・接頭辞100%）"},
+    {from:2,to:1,at:1,label:"最終回答"},
+    {from:1,to:0,at:1,label:"回答を表示"},
+    {from:0,to:0,at:2,label:"実験者: 順序を変えて再送"},
+    {from:1,to:1,at:2,label:"順序を入れ替えて組み立て直す"},
+    {from:1,to:2,at:2,label:"送信（tools先頭で分岐・接頭辞10%）"},
+    {from:2,to:1,at:2,label:"最終回答"},
+    {from:1,to:1,at:2,label:"最終回答を履歴へ保存"},
+    {from:1,to:0,at:2,label:"回答を表示"}
+  ],
+  e4: [
+    {from:0,to:1,at:0,label:"指示「この変更をレビューして」"},
+    {from:1,to:1,at:0,label:"指示を履歴へ保存"},
+    {from:1,to:1,at:0,label:"差分を添付し、カタログだけ入れて組み立て"},
+    {from:1,to:2,at:0,label:"送信（skillsはカタログのみ）"},
+    {from:2,to:1,at:0,label:"Skill選択 code-review"},
+    {from:1,to:1,at:1,label:"スキル本文（SKILL.md）を読み込む"},
+    {from:1,to:2,at:1,label:"送信（スキル本文入り・再送）"},
+    {from:2,to:1,at:2,label:"最終回答"},
+    {from:1,to:1,at:2,label:"最終回答を履歴へ保存"},
+    {from:1,to:0,at:2,label:"回答を表示"}
+  ],
+  e5: [
+    {from:0,to:1,at:0,label:"指示「もう一か所の変更も見て」＋差分添付"},
+    {from:1,to:1,at:0,label:"スキル本文入りの履歴で組み立て"},
+    {from:1,to:2,at:0,label:"送信（スキル本文が残っている）"},
+    {from:2,to:1,at:0,label:"最終回答"},
+    {from:1,to:1,at:0,label:"履歴へ保存"},
+    {from:0,to:1,at:1,label:"指示「分かった。修正案も見せて」"},
+    {from:1,to:1,at:1,label:"ハーネスがスキル本文を外して組み立て"},
+    {from:1,to:2,at:1,label:"送信（接頭辞が途切れる）"},
+    {from:2,to:1,at:1,label:"最終回答"},
+    {from:1,to:1,at:1,label:"履歴へ保存"},
+    {from:1,to:0,at:1,label:"回答を表示"}
+  ],
+  e6: [
+    {from:0,to:1,at:0,label:"指示「次の質問」"},
+    {from:1,to:2,at:0,label:"送信（カタログ2本）"},
+    {from:2,to:1,at:0,label:"最終回答"},
+    {from:1,to:1,at:0,label:"履歴へ保存"},
+    {from:0,to:0,at:1,label:"人がSkillを1本追加"},
+    {from:0,to:1,at:1,label:"指示「さらに次の質問」"},
+    {from:1,to:2,at:1,label:"送信（カタログ3本・接頭辞が途切れる）"},
+    {from:2,to:1,at:1,label:"最終回答"},
+    {from:1,to:1,at:1,label:"履歴へ保存"},
+    {from:0,to:1,at:2,label:"指示「最後の質問」"},
+    {from:1,to:2,at:2,label:"送信（同じカタログ・再び効く）"},
+    {from:2,to:1,at:2,label:"最終回答"},
+    {from:1,to:0,at:2,label:"回答を表示"}
+  ],
+  e7: [
+    {from:0,to:0,at:0,label:"実験者: 条件Aで送る（比較用）"},
+    {from:2,to:1,at:0,label:"ツール要求 read_file（参照ファイル）"},
+    {from:1,to:3,at:0,label:"参照ファイルを読む"},
+    {from:1,to:2,at:0,label:"送信（中身が history 入り）"},
+    {from:2,to:1,at:0,label:"最終回答"},
+    {from:0,to:0,at:1,label:"実験者: 条件Bで送り直す（比較用）"},
+    {from:2,to:1,at:1,label:"ツール要求 run_command（スクリプト）"},
+    {from:1,to:0,at:1,label:"実行してよいか確認"},
+    {from:0,to:1,at:1,label:"承認"},
+    {from:1,to:3,at:1,label:"スクリプトを実行（承認後）"},
+    {from:1,to:2,at:1,label:"送信（出力だけ history 入り）"},
+    {from:2,to:1,at:1,label:"最終回答"},
+    {from:1,to:0,at:1,label:"回答を表示"}
+  ]
+};
+const CENTER = [12.5, 37.5, 62.5, 87.5];
+
+function renderSeq(){
+  let html = '<div class="lanes">' + LANES.map(l =>
+    "<div>" + l[0] + '<span class="sub">' + l[1] + "</span></div>").join("") + "</div>";
+  const ask = $("ask").checked;
+  for (const ev of EVENTS[scenario]) {
+    if (ev.ask && !ask) continue;
+    const label = (!ask && ev.askLabel) ? ev.askLabel : ev.label;
+    const at = ev.at < 0 ? step : ev.at;  // E2は毎ターン同じ型なので常に現在
+    const cls = at < step ? "past" : (at === step ? "now" : "future");
+    if (ev.from === ev.to) {
+      html += '<div class="evrow ' + cls + '"><span class="evself" style="left:' +
+        CENTER[ev.from] + '%">' + label + "</span></div>";
+    } else {
+      const a = CENTER[ev.from], b = CENTER[ev.to];
+      const left = Math.min(a, b), width = Math.abs(b - a);
+      html += '<div class="evrow ' + cls + '">' +
+        '<span class="evlabel" style="left:' + ((a + b) / 2) + '%">' + label + "</span>" +
+        '<span class="ev ' + (b > a ? "right" : "left") + '" style="left:' + left +
+        "%;width:" + width + '%"></span></div>';
+    }
+  }
+  $("seq").innerHTML = html;
+}
+
+function renderAssembly(blocks, total, curOutput){
+  const chips = blocks.map((b, i) => {
+    const n = ("[" + b.name + "]\n" + b.text).length + (i < blocks.length - 1 ? 1 : 0);
+    return (i ? '<span class="plus">＋</span>' : "") +
+    '<span class="chip" style="background:' + COLORS[b.name] + ';animation-delay:' + (i * 70) + 'ms">' +
+    b.name + " <small>" + n + "文字</small></span>";
+  }).join("");
+  $("assembly").innerHTML = chips +
+    '<span class="plus">→</span><span class="envelope" style="animation-delay:380ms">送信文字列 ' +
+    total + "文字（入力）</span>" +
+    '<span class="plus">→ LLM →</span><span class="chip" style="background:#b7dfc0;animation-delay:460ms">出力 ' +
+    (curOutput ? curOutput.length + "文字" : "次ステップ") + "</span>";
+}
+
+const LABELS = {
+e1:"[到達の確度：ファイルのデータがLLMに入力された記録があるか] [記録なし：そのファイルのデータがLLMに入力された記録が見つからなかったこと]",
+e2:"[ターン別入力量：そのターンにLLMに入力された全体の量] [コンテキストウィンドウ占有量／占有率：LLMへの入力が上限に占める量と割合]",
+e3:"[キャッシュ読取量：前回までのキャッシュが再利用できた量] [キャッシュ書込量：再利用のために保存されたデータ量] [新規入力量：再利用も保存もされず、新しく処理された入力の量]",
+e4:"[スキル起動：スキル本文が読み込まれ実行されること] [常時コンテキスト量：指示の内容に関係なく、毎回LLMに入力される量] [到達順序：ファイルのデータがLLMに入力された順番]",
+e5:"[ターン別入力量：そのターンにLLMに入力された全体の量]",
+e6:"[キャッシュ読取量：前回までのキャッシュが再利用できた量]",
+e7:"[到達の確度：ファイルのデータがLLMに入力された記録があるか] [推定トークン量：ファイルのデータから算出した、LLMに入力される量の概算] [スキル外ファイル一覧：このSkillの参照の連なりの外で、LLMに入力されたファイル]"};
+let scenario = "e1", step = 0;
+const $ = id => document.getElementById(id);
+const COLORS = {system:"#9fd3da", tools:"#b7dfc0", skills:"#e5d9f2", history:"#f6d9a8", user:"#f2b8b5"};
+
+function esc(s){ return s.replace(/&/g,"&amp;").replace(/</g,"&lt;"); }
+
+function render(){
+  const steps = SCENARIOS[scenario];
+  step = Math.max(0, Math.min(step, steps.length - 1));
+  const cur = steps[step];
+  const text = cur.final ? "" : fullText(cur.blocks);
+  const prevText = (step > 0 && !steps[step - 1].final) ? fullText(steps[step - 1].blocks) : null;
+  const cp = (prevText === null || cur.final) ? null : commonPrefix(prevText, text);
+  const io = st => ({
+    input: st.final ? 0 : fullText(st.blocks).length,
+    output: st.final ? st.final.length : (st.output ? st.output.length : 0)
+  });
+  let cumIn = 0, cumOut = 0;
+  for (let i = 0; i <= step; i++) { const v = io(steps[i]); cumIn += v.input; cumOut += v.output; }
+  const setCum = () => {
+    $("st-total-cum").textContent = "累積 " + cumIn + " 文字";
+    $("st-output-cum").textContent = "累積 " + cumOut + " 文字";
+  };
+
+  $("steplabel").textContent = cur.label + "（" + (step + 1) + " / " + steps.length + "）";
+  $("note").textContent = LABELS[scenario] + " " + cur.note;
+  renderSeq();
+  $("side-in").classList.toggle("active", !cur.final);
+  $("side-out").classList.toggle("active", !!cur.final);
+  $("output-text").textContent = cur.final ? cur.final
+    : (cur.output ? cur.output : "（このステップの応答は次ステップで返ります）");
+  $("output-note").textContent = cur.final
+    ? "最終回答です。新たな送信は起きていません。"
+    : (cur.output ? "この送信に対するLLMの応答です。" : "送信直後で、LLMの応答待ちです。");
+  $("slider").max = steps.length - 1;
+  $("slider").value = step;
+  $("prev").disabled = step === 0;
+  $("next").disabled = step === steps.length - 1;
+  for (const k of ["e1","e2","e3","e4","e5","e6","e7"]) $("tab-" + k).setAttribute("aria-pressed", String(k === scenario));
+  $("ask").disabled = scenario !== "e1";
+  $("asklabel").style.opacity = scenario === "e1" ? "1" : ".45";
+
+  if (cur.final) {
+    $("assembly").innerHTML = '<span class="envelope">新たな送信なし</span>' +
+      '<span class="plus">→</span><span class="chip" style="background:#b7dfc0">最終回答 ' +
+      cur.final.length + "文字</span>" +
+      '<span class="plus">→</span><span class="chip" style="background:#f6d9a8">履歴へ保存</span>';
+    $("bar").innerHTML = "";
+    $("bartotal").textContent = "送信なし";
+    $("blocks").innerHTML =
+      '<div class="block"><div class="bhead stable"><span>LLMからの最終回答</span>' +
+      '<span class="n">' + cur.final.length + ' 文字</span></div><pre>' + esc(cur.final) + "</pre></div>" +
+      '<div class="block"><div class="bhead variable"><span>保存後の履歴（次ターンの history）</span>' +
+      '<span class="n">' + cur.historyAfter.length + ' 文字</span></div><pre>' +
+      esc(cur.historyAfter) + "</pre></div>";
+    $("st-total").textContent = "0 文字";
+    $("st-output").textContent = cur.final.length + " 文字";
+    $("st-prefix").textContent = "—";
+    $("st-ratio").textContent = "—";
+    $("prefixmeter").style.display = "none";
+    setCum();
+    return;
+  }
+  $("fulltext").textContent = cur.final ? "（このステップでは送信していません）" : text;
+  renderAssembly(cur.blocks, text.length, cur.output);
+  if (cp === null) {
+    $("prefixmeter").style.display = "none";
+    $("cacheviz").style.display = "none";
+  } else {
+    $("prefixmeter").style.display = "block";
+    const pct = Math.round(cp / text.length * 100);
+    $("pm-same").style.width = (cp / text.length * 100) + "%";
+    $("pm-diff").style.width = ((text.length - cp) / text.length * 100) + "%";
+    $("pm-same").textContent = pct >= 18 ? "再利用できる " + pct + "%" : "";
+    $("pm-diff").textContent = pct <= 82 ? "新しく処理 " + (100 - pct) + "%" : "";
+    $("pm-same-label").textContent = "緑: 前回と先頭から一致 " + cp + " 文字（キャッシュ再利用の候補）";
+    $("pm-diff-label").textContent = "橙: ここから先は新規 " + (text.length - cp) + " 文字";
+    const scale = Math.max(prevText.length, text.length);
+    $("cacheviz").style.display = "block";
+    $("cv-cache").style.width = (cp / scale * 100) + "%";
+    $("cv-cache").textContent = cp / scale > 0.22 ? "再利用 " + cp + " 文字分" : "";
+    $("cv-unused").style.width = ((prevText.length - cp) / scale * 100) + "%";
+    $("cv-unused").textContent = (prevText.length - cp) / scale > 0.22 ? "使えない " + (prevText.length - cp) + " 文字分" : "";
+    $("cv-reuse").style.width = (cp / scale * 100) + "%";
+    $("cv-reuse").textContent = cp / scale > 0.22 ? "キャッシュから" : "";
+    $("cv-new").style.width = ((text.length - cp) / scale * 100) + "%";
+    $("cv-new").textContent = (text.length - cp) / scale > 0.22 ? "prefillで新規作成 " + (text.length - cp) + " 文字分" : "";
+    $("cv-note").textContent = "前回の内部表現のうち、先頭から一致する " + cp + " 文字分だけが再利用でき、残りは使えません。今回作った内部表現は、次の送信のためにキャッシュへ残ります。";
+  }
+
+  // 内訳バー（見出し込みの文字数比）
+  const parts = cur.blocks.map((b, i) => ({name:b.name, n:("[" + b.name + "]\n" + b.text).length + (i < cur.blocks.length - 1 ? 1 : 0)}));
+  const total = text.length;
+  $("bar").innerHTML = parts.map(p =>
+    '<div style="background:' + COLORS[p.name] + ';width:' + (p.n / total * 100) + '%">' +
+    (p.n / total > 0.09 ? p.name : "") + "</div>").join("");
+  $("bartotal").textContent = "合計 " + total + " 文字";
+
+  // ブロック本文（接頭辞の緑／橙を文字位置で塗り分け）
+  let pos = 0, html = "";
+  cur.blocks.forEach((b, i) => {
+    const head = "[" + b.name + "]\n";
+    const seg = head + b.text + (i < cur.blocks.length - 1 ? "\n" : "");
+    let body;
+    if (cp === null) {
+      body = esc(seg);
+    } else if (pos + seg.length <= cp) {
+      body = '<span class="same">' + esc(seg) + "</span>";
+    } else if (pos >= cp) {
+      body = '<span class="diff">' + esc(seg) + "</span>";
+    } else {
+      const cut = cp - pos;
+      body = '<span class="same">' + esc(seg.slice(0, cut)) + '</span>' +
+             '<span class="diff">' + esc(seg.slice(cut)) + "</span>";
+    }
+    pos += seg.length;
+    html += '<div class="block"><div class="bhead ' + (b.stable ? "stable" : "variable") + '">' +
+      "<span>" + b.name + "（" + (b.stable === "usually" ? "ふだんは同じ・選択や追加で変わる" : b.stable ? "毎回同じ内容" : "ターンごとに変わる") + "）</span>" +
+      '<span class="n">' + b.text.length + " 文字</span></div>" +
+      "<pre>" + body + "</pre></div>";
+  });
+  $("blocks").innerHTML = html;
+
+  $("st-total").textContent = total + " 文字";
+  $("st-output").textContent = cur.output ? cur.output.length + " 文字" : "—（応答は次ステップ）";
+  $("st-prefix").textContent = cp === null ? "—（前回なし）" : cp + " 文字";
+  $("st-ratio").textContent = cp === null ? "—" : Math.round(cp / text.length * 100) + "%";
+  setCum();
+}
+
+for (const k of ["e1","e2","e3","e4","e5","e6","e7"]) {
+  $("tab-" + k).addEventListener("click", () => { scenario = k; step = 0; render(); });
+}
+$("prev").addEventListener("click", () => { step--; render(); });
+$("next").addEventListener("click", () => { step++; render(); });
+$("slider").addEventListener("input", e => { step = Number(e.target.value); render(); });
+$("ask").addEventListener("change", render);
+document.addEventListener("keydown", e => {
+  if (e.key === "ArrowRight") { step++; render(); }
+  if (e.key === "ArrowLeft") { step--; render(); }
+});
+render();
+</script>
+</body>
+</html>
