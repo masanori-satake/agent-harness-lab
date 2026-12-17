@@ -258,7 +258,7 @@
   </section>
   <footer>数値は文字数です（トークン数ではありません）。入力と出力は、実物の課金・上限でも別々に数えられるため、同じレベルで並べています。コストになるのは各ステップ単体ではなく累積ですが、入力と出力では従量課金の単価が一般に異なる（出力の方が高いことが多い）ため、入出力を合算した数字は出しません。キャッシュが効いた入力はさらに別単価になる場合があります。E3の累積は、比較のために3回送った場合の合計です。ブロックの並び
   system → tools → skills → history → user は、この実験場のハーネスの組み立て方です。skills ブロックのカタログはE1〜E7で共通です。実物のハーネスでは、使われない場合でも Skill の名前と説明の一覧が毎回送られるのが通常です（モデルが選ぶためのカタログです）。スキル本文は選ばれた後で読み込まれます。
-  LLMの応答は文字列だけではなく構造化データで、ツール要求か最終回答かは種類（type）と終了理由（stop_reason / finish_reason）で明示されます。このページでは文字列だけを表示しています。skill_use のような専用の種類は通常なく、Skillの選択もツール要求（ファイル読取やSkill有効化ツール）として表れます。実物の製品が同じ並びとは限りません。Agent Skills公式ガイドでも、カタログの置き場所はシステムプロンプトの節か、Skill有効化ツールの説明文のどちらでもよいとされています。</footer>
+  LLMの応答は文字列だけではなく構造化データで、ツール要求か最終回答かは種類（type）と終了理由（stop_reason / finish_reason）で明示されます。このページでも、応答を stop_reason / content / usage の構造で表示しています。skill_use のような専用の種類は通常なく、Skillの選択もツール要求（ファイル読取やSkill有効化ツール）として表れます。実物の製品が同じ並びとは限りません。Agent Skills公式ガイドでも、カタログの置き場所はシステムプロンプトの節か、Skill有効化ツールの説明文のどちらでもよいとされています。</footer>
 </main>
 
 <script>
@@ -566,16 +566,34 @@ function render(){
     $("st-output-cum").textContent = "累積 " + cumOut + " 文字";
   };
 
+  function renderOutput(cur, inputLen) {
+    const body = cur.final ? cur.final : cur.output;
+    if (!body) {
+      $("output-text").innerHTML = '<div class="block"><div class="bhead variable"><span>応答待ち</span></div><pre>（このステップの応答は次ステップで返ります）</pre></div>';
+      $("output-note").textContent = "送信直後で、LLMの応答待ちです。";
+      return;
+    }
+    const toolMatch = body.match(/^([a-z_]+)\((.*)\)$/s);
+    const isTool = !cur.final && (toolMatch || body.includes("スキル本文を読み込んでください"));
+    const stop = isTool ? "tool_use（ツール要求で終了）" : "end_turn（最終回答で終了）";
+    const contentHead = isTool ? "content[0]　type: tool_use" : "content[0]　type: text";
+    const contentBody = toolMatch ? "name: " + toolMatch[1] + "\ninput: " + toolMatch[2]
+      : (isTool ? "name: read_file\ninput: path=\"skills/code-review/SKILL.md\"\n（表示文: " + body + "）" : body);
+    $("output-text").innerHTML =
+      '<div class="block"><div class="bhead stable"><span>stop_reason（終了理由）</span></div><pre>' + esc(stop) + "</pre></div>" +
+      '<div class="block"><div class="bhead ' + (isTool ? "variable" : "stable") + '"><span>' + contentHead + '</span><span class="n">' + body.length + ' 文字</span></div><pre>' + esc(contentBody) + "</pre></div>" +
+      '<div class="block"><div class="bhead stable"><span>usage（利用量の記録）</span></div><pre>input: ' + inputLen + " 文字 ／ output: " + body.length + " 文字\n（実物はトークン数。キャッシュ読取・書込もここに記録される）</pre></div>";
+    $("output-note").textContent = cur.final
+      ? "最終回答です。表示されるのは content の text だけで、stop_reason や usage は画面に出ません。新たな送信は起きていません。"
+      : "この送信に対するLLMの応答です。ハーネスは stop_reason を見て、ツールを実行するか最終回答として表示するかを決めます。";
+  }
+
   $("steplabel").textContent = cur.label + "（" + (step + 1) + " / " + steps.length + "）";
   $("note").textContent = LABELS[scenario] + " " + cur.note;
   renderSeq();
   $("side-in").classList.toggle("active", !cur.final);
   $("side-out").classList.toggle("active", !!cur.final);
-  $("output-text").textContent = cur.final ? cur.final
-    : (cur.output ? cur.output : "（このステップの応答は次ステップで返ります）");
-  $("output-note").textContent = cur.final
-    ? "最終回答です。新たな送信は起きていません。"
-    : (cur.output ? "この送信に対するLLMの応答です。" : "送信直後で、LLMの応答待ちです。");
+  renderOutput(cur, text.length);
   $("slider").max = steps.length - 1;
   $("slider").value = step;
   $("prev").disabled = step === 0;
